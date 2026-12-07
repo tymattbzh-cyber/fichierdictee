@@ -1,0 +1,48 @@
+name: Generer le PDF
+
+on:
+  push:
+    paths:
+      - 'progression_maths_P3.md'
+      - '.github/workflows/pdf.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  pdf:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install weasyprint markdown
+      - name: Convertir en PDF
+        run: |
+          cat > convert.py <<'PYEOF'
+          import markdown
+          from weasyprint import HTML
+          src = open('progression_maths_P3.md', encoding='utf-8').read()
+          body = markdown.markdown(src, extensions=['tables', 'extra'])
+          css = """
+          @page { size: A4 landscape; margin: 1.2cm; }
+          body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; }
+          h1 { font-size: 16pt; } h2 { font-size: 12pt; margin-top: 14px; }
+          table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+          th, td { border: 0.5pt solid #888; padding: 3px; font-size: 7.5pt;
+                   word-wrap: break-word; vertical-align: top; }
+          th { background: #eee; }
+          """
+          html = '<html><head><meta charset="utf-8"><style>' + css + '</style></head><body>' + body + '</body></html>'
+          HTML(string=html).write_pdf('Progression_Maths_P3_CE1-CM2.pdf')
+          print('PDF ok')
+          PYEOF
+          python convert.py
+      - name: Committer le PDF
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add *.pdf
+          git commit -m "PDF progression maths P3" || echo "Rien a committer"
+          git push
